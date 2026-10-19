@@ -72,6 +72,19 @@ function getCookie(request, name) {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
+// Public origin of the request as seen by the browser.
+// When served behind the Pages Function proxy (same custom domain),
+// the proxy sets x-forwarded-host/proto so OAuth redirect URIs and
+// cookies bind to the public domain, not the workers.dev backend.
+function publicOrigin(request) {
+  const fh = request.headers.get("x-forwarded-host");
+  if (fh) {
+    const fp = request.headers.get("x-forwarded-proto") || "https";
+    return `${fp}://${fh}`;
+  }
+  return new URL(request.url).origin;
+}
+
 function sessionCookieHeader(token, maxAge = 30 * 24 * 3600) {
   const attrs = `Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}; Secure`;
   return token
@@ -222,7 +235,7 @@ async function oauthStart(request, env) {
   }
   const state = randomToken(16);
   const url = new URL(request.url);
-  const redirectUri = `${url.origin}/api/auth/callback`;
+  const redirectUri = `${publicOrigin(request)}/api/auth/callback`;
   const authUrl = GBP.oauthAuthUrl({ clientId: env.GOOGLE_CLIENT_ID, redirectUri, state });
   const stateToken = await signSession(env.SESSION_SECRET, { uid: `oauth:${state}`, ttlSec: 600 });
   return new Response(null, {
@@ -252,7 +265,7 @@ async function oauthCallback(request, env) {
   }
 
   try {
-    const redirectUri = `${url.origin}/api/auth/callback`;
+    const redirectUri = `${publicOrigin(request)}/api/auth/callback`;
     // 1. Exchange code for tokens
     const tokRes = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",

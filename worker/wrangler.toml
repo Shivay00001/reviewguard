@@ -1,0 +1,30 @@
+# ReviewGuard Worker — Cloudflare Workers config
+# Deploy: npx wrangler deploy
+# Secrets (wrangler secret put <NAME>): SUPABASE_URL is a var (not secret),
+#   SUPABASE_SERVICE_KEY, GROQ_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+#   SESSION_SECRET, ENCRYPTION_KEY, WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID,
+#   WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET, RESEND_API_KEY (optional)
+
+name = "reviewguard-api"
+main = "index.js"
+compatibility_date = "2025-06-01"
+
+# Single-origin deploy: the Worker serves the static dashboard (frontend/)
+# for every non-/api path, so auth cookies and OAuth redirects just work.
+# One command — `wrangler deploy` — ships API + frontend together.
+[assets]
+directory = "../frontend"
+
+[vars]
+# Public, non-secret config. APP_URL = where the frontend (Pages) lives.
+APP_URL = "https://reviewguard.pages.dev"
+
+[triggers]
+crons = [
+  "*/15 * * * *",  # poll GBP reviews every 15 minutes
+  "0 4 * * 1",     # weekly digest — Mondays 04:00 UTC = 09:30 IST
+]
+
+# Uncomment to raise limits if needed:
+# [limits]
+# cpu_ms = 30000

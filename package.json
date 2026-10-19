@@ -1,0 +1,1 @@
+{"name":"reviewguard","private":true,"scripts":{"deploy":"cd worker && wrangler deploy","deploy:pages":"cd frontend && wrangler pages deploy . --project-name reviewguard","test":"node --test tests/test_lib.mjs tests/test_handler.mjs"},"type":"module","version":"1.0.0"}

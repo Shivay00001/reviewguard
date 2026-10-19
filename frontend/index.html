@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ReviewGuard — AI Google-review responder for local businesses</title>
+<meta name="description" content="ReviewGuard connects to your Google Business Profile, drafts AI replies to every review, and posts them to Google when you approve.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2316a34a'/><text x='50' y='70' font-size='54' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>R</text></svg>">
+<!-- Optional: point the dashboard at a separate Worker origin.
+     Leave unset for same-origin (the Worker serves this file itself). -->
+<!-- <script>window.RG_CONFIG = { API_BASE: "https://reviewguard-api.<you>.workers.dev" };</script> -->
+</head>
+<body>
+
+<!-- ============ LANDING VIEW ============ -->
+<div id="view-landing">
+  <header class="land-nav">
+    <div class="land-brand"><span class="logo-mark">R</span> ReviewGuard</div>
+    <button class="btn btn-primary js-open-app">Open dashboard</button>
+  </header>
+
+  <section class="hero">
+    <div class="hero-pill">★ Built for Google Business Profile owners</div>
+    <h1>Every review answered.<br><span class="grad">None left on read.</span></h1>
+    <p class="hero-sub">ReviewGuard connects to your Google Business Profile over secure OAuth, drafts genuine AI replies to every review in seconds, and posts them to Google the moment you approve.</p>
+    <div class="hero-cta">
+      <button class="btn btn-primary btn-lg js-open-app">Start replying — free</button>
+      <button class="btn btn-ghost btn-lg" id="seeHow">How it works ↓</button>
+    </div>
+  </section>
+
+  <section class="features" id="howSection">
+    <h2>From review to reply in three clicks</h2>
+    <div class="feat-grid">
+      <div class="feat-card"><div class="feat-ico">🔗</div><h3>1. Connect</h3><p>Sign in with Google and grant Business Profile access — a real OAuth flow. Your tokens are encrypted server-side; nothing sensitive lives in your browser.</p></div>
+      <div class="feat-card"><div class="feat-ico">✨</div><h3>2. Generate</h3><p>Every new review gets an AI draft in seconds (Groq, Llama 3.3 70B), tuned to your reply voice from samples you save in Settings.</p></div>
+      <div class="feat-card"><div class="feat-ico">✅</div><h3>3. Approve</h3><p>Edit if you like, approve in one click — the reply posts straight to Google. Optional WhatsApp alerts let you approve from your phone.</p></div>
+    </div>
+  </section>
+
+  <section class="features">
+    <h2>Simple pricing</h2>
+    <div class="feat-grid">
+      <div class="feat-card"><div class="feat-ico">🆓</div><h3>Free</h3><p>10 AI drafts / month · 1 location · dashboard stats. Free forever.</p></div>
+      <div class="feat-card"><div class="feat-ico">🚀</div><h3>Pro — $9/mo</h3><p>Unlimited drafts · up to 10 locations · WhatsApp approve alerts. Checkout wiring is in progress — contact us to activate.</p></div>
+      <div class="feat-card"><div class="feat-ico">🏢</div><h3>Enterprise</h3><p>Unlimited everything. Talk to us for onboarding and volume setup.</p></div>
+    </div>
+  </section>
+
+  <section class="cta-final">
+    <h2>Your next 5-star review deserves an answer.</h2>
+    <button class="btn btn-primary btn-lg js-open-app">Open the dashboard</button>
+    <p class="muted">Free plan · 10 drafts/month · no card required</p>
+  </section>
+
+  <footer class="land-foot">ReviewGuard · review replies that don't sound like robots</footer>
+</div>
+
+<!-- ============ APP VIEW ============ -->
+<div id="view-app" hidden>
+  <aside class="sidebar">
+    <div class="side-brand"><span class="logo-mark">R</span><span>ReviewGuard</span></div>
+    <div class="side-biz">
+      <strong id="sideBizName">ReviewGuard</strong>
+      <span id="sideBizMeta">Sign in to get started</span>
+      <span class="conn-pill" id="connPill"><i></i>Not connected</span>
+    </div>
+    <nav class="side-nav">
+      <button class="side-link active" data-view="reviews">📝 Reviews</button>
+      <button class="side-link" data-view="stats">📊 Stats</button>
+      <button class="side-link" data-view="settings">⚙️ Settings</button>
+    </nav>
+    <div class="side-foot">
+      <button class="btn btn-ghost btn-sm" id="logoutBtn">Sign out</button>
+      <button class="btn btn-ghost btn-sm js-open-landing">← Landing page</button>
+    </div>
+  </aside>
+
+  <main class="content">
+    <!-- CONNECT PANEL (shown when not signed in) -->
+    <section class="view active" id="view-connect">
+      <div class="connect-panel">
+        <div class="connect-icon">🔗</div>
+        <h2>Connect your Google Business Profile</h2>
+        <p class="muted" id="connectBlurb">Sign in with Google and grant Business Profile access. ReviewGuard will pull your locations and start drafting replies to new reviews — polling every 15 minutes.</p>
+        <p class="muted small" id="oauthWarn" hidden></p>
+        <button class="btn btn-primary btn-lg" id="connectGoogleBtn">🔗 Connect with Google</button>
+        <p class="muted small">You'll be redirected to accounts.google.com and back. Tokens are encrypted server-side.</p>
+      </div>
+    </section>
+
+    <!-- REVIEWS -->
+    <section class="view" id="view-reviews">
+      <div class="content-head">
+        <div><h2>Reviews</h2><p class="muted" id="reviewsSub">Synced from your Google Business Profile (every 15 min), or added manually.</p></div>
+        <div class="head-actions">
+          <select id="locFilter" aria-label="Filter by location"><option value="">All locations</option></select>
+          <button class="btn btn-primary" id="addReviewBtn">+ Add review</button>
+        </div>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat-card"><span>Total reviews</span><strong id="stTotal">0</strong></div>
+        <div class="stat-card warn"><span>Pending replies</span><strong id="stPending">0</strong></div>
+        <div class="stat-card"><span>Reply rate</span><strong id="stRate">0%</strong></div>
+        <div class="stat-card"><span>Avg. response time</span><strong id="stAvg">—</strong></div>
+      </div>
+
+      <div class="toolbar">
+        <input type="search" id="searchReviews" placeholder="Search reviews or authors…" aria-label="Search reviews">
+        <select id="filterStatus" aria-label="Filter by reply status">
+          <option value="">All statuses</option>
+          <option value="pending">Pending reply</option>
+          <option value="replied">Replied</option>
+        </select>
+        <select id="filterStars" aria-label="Filter by star rating">
+          <option value="">All ratings</option>
+          <option value="5">★★★★★</option>
+          <option value="4">★★★★</option>
+          <option value="3">★★★</option>
+          <option value="2">★★</option>
+          <option value="1">★</option>
+        </select>
+      </div>
+
+      <div id="reviewList" class="review-list"></div>
+      <div class="empty" id="emptyReviews" hidden>
+        <div class="empty-icon">📝</div>
+        <h3>No reviews here</h3>
+        <p>Connect Google and sync your locations, or add a review manually.</p>
+        <div class="empty-actions">
+          <button class="btn btn-primary" id="emptySyncBtn">Re-sync from Google</button>
+          <button class="btn" id="emptyAddBtn">+ Add a review</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATS -->
+    <section class="view" id="view-stats">
+      <div class="content-head"><div><h2>Response stats</h2><p class="muted">How fast — and how completely — you answer your customers.</p></div></div>
+      <div class="stat-row">
+        <div class="stat-card"><span>Reply rate</span><strong id="sRate">0%</strong></div>
+        <div class="stat-card"><span>Avg. response time</span><strong id="sAvg">—</strong></div>
+        <div class="stat-card warn"><span>Pending replies</span><strong id="sPending">0</strong></div>
+        <div class="stat-card"><span>Total reviews</span><strong id="sTotal">0</strong></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Rating distribution</h3>
+          <div id="starBars" class="bars"></div>
+        </div>
+        <div class="card">
+          <h3>Needs a reply</h3>
+          <div id="slowList" class="slow-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings">
+      <div class="content-head"><div><h2>Settings</h2><p class="muted">Your data lives on the ReviewGuard server (Supabase) — nothing sensitive is stored in this browser.</p></div></div>
+
+      <div class="card">
+        <h3>Service status</h3>
+        <div id="healthRows">
+          <div class="health-row"><span class="dot" id="dotGroq"></span><span>AI drafts (Groq)</span><em class="muted" id="healthGroq">checking…</em></div>
+          <div class="health-row"><span class="dot" id="dotOAuth"></span><span>Google OAuth</span><em class="muted" id="healthOAuth">checking…</em></div>
+          <div class="health-row"><span class="dot" id="dotWa"></span><span>WhatsApp alerts</span><em class="muted" id="healthWa">checking…</em></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Your locations</h3>
+        <p class="muted" id="locListEmpty">No locations yet — connect Google, then sync.</p>
+        <div id="locList" class="loc-list"></div>
+        <div class="row-actions">
+          <button class="btn btn-outline" id="syncLocBtn">🔄 Re-sync from Google</button>
+        </div>
+        <p class="muted small">Sync pulls your Business Profile locations. Reviews sync automatically every 15 minutes once a location is connected.</p>
+      </div>
+
+      <div class="card">
+        <h3>Your voice — tone samples</h3>
+        <p class="muted">Save 3+ replies you've written before — the AI imitates your tone, length and greeting style. Max 10.</p>
+        <div id="toneList" class="tone-list"></div>
+        <form id="toneForm" class="row-actions">
+          <input id="toneInput" maxlength="2000" placeholder="e.g. Hi Priya, thank you so much for visiting us! — Team Sharma" aria-label="New tone sample" style="flex:1">
+          <button class="btn btn-primary" type="submit">Add sample</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3>WhatsApp alerts</h3>
+        <p class="muted">Get a WhatsApp message with the draft reply every time a new review arrives — approve with one tap. Requires WhatsApp configured on the server.</p>
+        <div class="row-actions">
+          <input id="setWhatsapp" placeholder="+919876543210" inputmode="tel" aria-label="WhatsApp number" style="flex:1">
+          <button class="btn btn-primary" id="saveWaBtn">Save number</button>
+        </div>
+        <p class="muted small" id="waSavedNote"></p>
+      </div>
+
+      <div class="card">
+        <h3>Plan</h3>
+        <p class="muted" id="planInfo">Loading…</p>
+      </div>
+
+      <div class="card">
+        <h3>Session</h3>
+        <div class="row-actions">
+          <button class="btn btn-danger-ghost" id="logoutBtn2">Sign out</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ ADD REVIEW MODAL ============ -->
+<div class="modal-backdrop" id="reviewModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
+    <h3 id="reviewModalTitle">Add a review manually</h3>
+    <p class="muted small">For reviews you received outside Google sync (e.g. from a notification). Manual reviews are stored on the server; approve() keeps their replies here — it can't post to Google.</p>
+    <form id="reviewForm">
+      <label class="field"><span>Location *</span><select id="rLoc" required></select></label>
+      <label class="field"><span>Reviewer name</span><input id="rAuthor" maxlength="120" placeholder="Priya S."></label>
+      <div class="row-2">
+        <label class="field"><span>Star rating *</span>
+          <select id="rStars"><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option><option value="2">★★ (2)</option><option value="1">★ (1)</option></select>
+        </label>
+        <label class="field"><span>Review date</span><input id="rDate" type="date"></label>
+      </div>
+      <label class="field"><span>Review text *</span><textarea id="rText" required rows="4" maxlength="4000" placeholder="Paste the review text here…"></textarea></label>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="reviewModalCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save review</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

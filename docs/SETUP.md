@@ -26,8 +26,9 @@ This is the one step that needs Google's approval (free, but manual review).
    - `https://www.googleapis.com/auth/business.manage`
    - Add your Gmail as a **test user** while in testing mode.
 3. **Credentials → Create Credentials → OAuth client ID** → Web application:
-   - Authorized redirect URI: `https://<your-worker>.workers.dev/api/auth/callback`
-     (after first deploy; add the Pages domain too if you use one)
+   - Authorized redirect URIs (add **both**):
+     - `https://reviewguard.visionquantech.com/api/auth/callback` ← primary (custom domain, via the `/api/*` worker route — see §6)
+     - `https://reviewguard-api.shivaysinghrajputofficial.workers.dev/api/auth/callback` (fallback/direct)
    - Copy **Client ID** → `GOOGLE_CLIENT_ID`, **Client secret** → `GOOGLE_CLIENT_SECRET`.
 4. **Request GBP API access** (required — the API returns 403 without it):
    - Open the [Business Profile API contact form](https://developers.google.com/my-business/content/basic-setup),
@@ -42,7 +43,8 @@ This is the one step that needs Google's approval (free, but manual review).
 2. Use the **test number** first, or add your own business number.
 3. Copy: **temporary/permanent token** → `WHATSAPP_TOKEN`,
    **Phone number ID** → `WHATSAPP_PHONE_NUMBER_ID`.
-4. Webhook: `https://<your-worker>.workers.dev/api/webhooks/whatsapp`
+4. Webhook: `https://reviewguard.visionquantech.com/api/webhooks/whatsapp`
+   (custom domain via the `/api/*` worker route; the workers.dev URL also works)
    - Verify token: any random string → `WHATSAPP_VERIFY_TOKEN` (must match Meta dashboard).
    - Subscribe to the **`messages`** field.
 5. Get the **App Secret** (App Settings → Basic) → `WHATSAPP_APP_SECRET` (signature verification).
@@ -52,32 +54,51 @@ Without WhatsApp configured, approvals happen in the dashboard instead — the p
 
 ## 5. Worker secrets
 
-Generate two random strings (32+ chars) for `SESSION_SECRET` and `ENCRYPTION_KEY`:
+Generate two random strings (32+ chars) for `SESSION_SECRET` and `ENCRYPTION_KEY`,
+then set every secret with the helper (no `wrangler` login needed — uses the
+server credential; values are never written to disk):
 
 ```bash
 cd worker
-npx wrangler secret put SUPABASE_SERVICE_KEY
-npx wrangler secret put GROQ_API_KEY
-npx wrangler secret put GOOGLE_CLIENT_ID
-npx wrangler secret put GOOGLE_CLIENT_SECRET
-npx wrangler secret put SESSION_SECRET
-npx wrangler secret put ENCRYPTION_KEY
-npx wrangler secret put WHATSAPP_TOKEN
-npx wrangler secret put WHATSAPP_PHONE_NUMBER_ID
-npx wrangler secret put WHATSAPP_VERIFY_TOKEN
-npx wrangler secret put WHATSAPP_APP_SECRET
+printf '%s' '<service_role key>'      | python3 set_secret.py reviewguard-api set SUPABASE_SERVICE_KEY
+printf '%s' '<groq key>'              | python3 set_secret.py reviewguard-api set GROQ_API_KEY
+printf '%s' '<google client id>'      | python3 set_secret.py reviewguard-api set GOOGLE_CLIENT_ID
+printf '%s' '<google client secret>'  | python3 set_secret.py reviewguard-api set GOOGLE_CLIENT_SECRET
+printf '%s' '<random 32+ chars>'       | python3 set_secret.py reviewguard-api set SESSION_SECRET
+printf '%s' '<random 32+ chars>'       | python3 set_secret.py reviewguard-api set ENCRYPTION_KEY
+printf '%s' '<wa token>'              | python3 set_secret.py reviewguard-api set WHATSAPP_TOKEN
+printf '%s' '<wa phone number id>'    | python3 set_secret.py reviewguard-api set WHATSAPP_PHONE_NUMBER_ID
+printf '%s' '<wa verify token>'       | python3 set_secret.py reviewguard-api set WHATSAPP_VERIFY_TOKEN
+printf '%s' '<wa app secret>'         | python3 set_secret.py reviewguard-api set WHATSAPP_APP_SECRET
 # optional:
-npx wrangler secret put RESEND_API_KEY   # weekly digest emails
+printf '%s' '<resend key>'            | python3 set_secret.py reviewguard-api set RESEND_API_KEY   # weekly digest emails
 ```
 
-`SUPABASE_URL` and `APP_URL` are non-secret vars — set them in `wrangler.toml` `[vars]`
-(APP_URL = your Pages domain, e.g. `https://reviewguard.pages.dev`).
+(`npx wrangler secret put <NAME>` also works if you have wrangler authenticated.)
 
-## 6. Quick self-test
+`SUPABASE_URL` is a non-secret var — set it as a plain-text binding when the
+Supabase project exists (same API used for the deploy; ask the agent to add it),
+and `APP_URL` is baked at deploy time (currently `https://reviewguard.visionquantech.com`).
+
+## 6. Connect the API to the custom domain (one-time, Cloudflare dashboard)
+
+The API worker is live, but `reviewguard.visionquantech.com/api/*` must route to it
+(API tokens can't create worker routes — this is a 30-second dashboard step):
+
+1. Cloudflare dashboard → **Workers & Pages** → `reviewguard-api` → **Settings** →
+   **Domains & Routes** → **Add** → **Route**
+2. Route: `reviewguard.visionquantech.com/api/*`, Service: `reviewguard-api`,
+   Zone: `visionquantech.com` → **Add route**
+
+Without this, the dashboard calls `/api/*` on the Pages domain and gets the
+landing page HTML back instead of API JSON.
+
+## 7. Quick self-test
 
 ```bash
-curl https://<your-worker>.workers.dev/api/health
+curl https://reviewguard.visionquantech.com/api/health
 # → {"ok":true,"service":"reviewguard","configured":true,...}
+# before secrets: "configured":false + "missing":[...]  (honest, by design)
 ```
 
 Then open the frontend, click **Connect Google Business**, and approve the OAuth consent.

@@ -1,5 +1,7 @@
 # ReviewGuard — AI Google-review responder for SMBs
 
+Built by [VisionQuantech](https://visionquantech.com) — AI agents, apps & tools for small businesses.
+
 **Pitch:** Every Google review answered within 24 hours — AI drafts it in the owner's voice, the owner taps approve.
 
 ## What was built (this build)
